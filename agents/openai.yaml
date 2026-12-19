@@ -1,0 +1,13 @@
+interface:
+  display_name: Mobile Editorial
+  short_description: 將推文、截圖與文章編成適合手機閱讀、可離線分享的繁中 HTML 和 PDF
+  default_prompt: 用 $mobile-editorial 將這份素材整理成手機閱讀的繁中專題，附來源並輸出 HTML 和 PDF。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

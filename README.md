@@ -1,0 +1,55 @@
+# Mobile Editorial
+
+**繁體中文** · [English](README.en.md)
+
+把 X 推文串、截圖和文章編成適合手機閱讀的刊物。一次產出可離線開啟的單檔 HTML 和 100 × 178 mm 直式 PDF，方便傳到 LINE。預設使用台灣正體中文，可指定其他語言。
+
+## 直接貼給 Agent
+
+> 請從 https://github.com/wisdom925/Mobile-Editorial 安裝 mobile-editorial 到你自己的個人技能目錄。先讀 README.md 和 install.py，依你目前的身分選 claude、muse 或 hermes，在獨立環境執行安裝。保留現有不同版本。完成後用內附範例產生 HTML 和 PDF，回報安裝路徑、引擎、頁數、三種寬度的溢出結果及任何警告。若無法確認技能已載入，請明說。
+
+## 手動安裝
+
+適用 macOS 與 Linux。準備 Git、Python 3.11 或 3.12（含 venv 和 pip）、繁中文字型及可下載套件的網路。macOS 可用蘋方，Linux 建議 Noto CJK，精簡系統可能另需 Chromium 系統函式庫。
+
+```sh
+git clone https://github.com/wisdom925/Mobile-Editorial.git
+cd Mobile-Editorial
+python3 install.py claude
+```
+
+最後一行依使用的 Agent 選擇。安裝前可加 `--dry-run` 預覽路徑。
+
+| Agent 官方文件 | 安裝指令 | 預設個人目錄 |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/skills) | `python3 install.py claude` | `~/.claude/skills/mobile-editorial` |
+| [Meta Muse Code](https://dev.meta.ai/docs/muse-code/extending) | `python3 install.py muse` | `~/.agents/skills/mobile-editorial` |
+| [Hermes Agent](https://hermesagent.com/docs/user-guide/features/skills) | `python3 install.py hermes` | `~/.hermes/skills/mobile-editorial` |
+
+- 同一台電腦可用 `python3 install.py all`。Hermes 自訂設定檔請先指定對應的 `HERMES_HOME`。Muse Code 也可能讀取 Claude 的技能目錄，已能找到技能時可省略重複安裝。
+- 安裝器在 `~/.local/share/mobile-editorial/venv` 建立共用的獨立環境，安裝依賴並下載 Chromium，範例成功後才複製技能。若已有瀏覽器，可先設定 `CHROMIUM_PATH` 為執行檔完整路徑，後續執行也要保留此設定。
+- `--files-only` 只複製技能，略過套件、瀏覽器與測試，適用自行管理執行環境的使用者。其他相容 Agent 可將 [SKILL.md](SKILL.md) 與 agents、assets、references、scripts 一起放入名為 `mobile-editorial` 的目錄。
+
+## 開始使用
+
+開新對話確認 Agent 能找到技能。Claude Code 可輸入 `/mobile-editorial` 並附上素材。其他 Agent 可直接指定名稱。
+
+> 用 mobile-editorial 將這串推文和附圖編成光通訊技術專題。給第一次接觸 CPO 的朋友看，保留規格和來源，分清楚作者推論和已確認事項。
+
+可選 `editorial` 深度專題、`technical` 技術圖解、`brief` 研究快報、`magazine` 訪談。未指定時由 Agent 選擇。網址存取、圖片判讀與查證仰賴 Agent 本身的能力。遇到登入限制時可提供截圖或原文。分享前請確認圖片授權與個資。
+
+## 驗收與維護
+
+在專案根目錄執行，以下也可用來測試自訂的 [文章 JSON](assets/example.json)。[編輯指南](references/editing.md) 列出區塊格式和引用方式。
+
+```sh
+PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
+"$PY" scripts/publish.py assets/example.json --out build
+"$PY" scripts/test_publish.py
+```
+
+開啟 `build/article.html` 與 `build/article.pdf`。檢查 `build/qa/report.json` 的 errors、warnings、360／390／430 px 溢出值，以及同目錄的逐頁圖片。手動另存時紙張尺寸可能被系統改寫，分享時建議使用直接產生的 PDF。
+
+只需網頁可加 `--html-only`。Chromium 無法啟動時可加 `--static` 使用 WeasyPrint 70.0（Linux 預設安裝，其他系統需另裝及準備 Pango）。此模式僅模擬手機排版。請實際檢查字型、分頁及圖片清晰度。
+
+更新時先在原始專案執行 `git pull --ff-only`，將已安裝的舊目錄移至技能搜尋路徑外備份，再重跑安裝。移除時只需移走相應的技能目錄。所有 Agent 都停用後，才移除上述共用環境。
