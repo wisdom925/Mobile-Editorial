@@ -2,6 +2,7 @@
 import argparse, base64, json, os, re, shutil, unicodedata
 from pathlib import Path
 from html import escape
+from editorial import filename, style, columns, grouped
 from urllib.parse import urlsplit
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
@@ -18,7 +19,12 @@ def e(value):
 
 
 def render(data, folder):
-    theme = data.get('style', 'editorial')
+    theme = style(data)
+    palette = data.get('palette','default')
+    check(palette in ('default','indigo','ink'), '未知配色')
+    terms = data.get('terms',[])
+    check(isinstance(terms,list) and all(isinstance(x,str) and x.strip() for x in terms),'專名格式錯誤')
+    pattern = re.compile('|'.join(map(re.escape,sorted(set(terms),key=len,reverse=True)))) if terms else None
     check(theme in ('technical', 'brief', 'editorial', 'magazine'), '未知版型')
     title = e(data['title'])
     sources = data['sources']
@@ -28,7 +34,16 @@ def render(data, folder):
             i = int(m[1])
             check(1 <= i <= len(sources), '來源編號超出範圍')
             return f'<a href="#ref{i}">[{i}]</a>'
-        return re.sub(r'\[([0-9]{1,3})\]', ref, e(value))
+        e(value)
+        def fragment(text):
+            return re.sub(r'\[([0-9]{1,3})\]', ref, escape(text))
+        if not pattern:
+            return fragment(value)
+        out, start = [], 0
+        for match in pattern.finditer(value):
+            out.extend([fragment(value[start:match.start()]), '<span class="term">'+e(match[0])+'</span>'])
+            start = match.end()
+        return ''.join(out)+fragment(value[start:])
 
     heading = e(data.get('kicker', theme.upper()))
     if data.get('date'):
@@ -37,7 +52,7 @@ def render(data, folder):
     parts = [f'''<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
-<title>{title}</title><style>{css}</style><body class="{theme}"><main>
+<title>{title}</title><style>{css}</style><body class="{theme}" data-palette="{palette}"><main>
 <header><button onclick="window.print()">另存 PDF</button>{heading}</header>
 <h1>{title}</h1><p class="lead">{prose(data['lead'])}</p>''']
     br = False
@@ -45,7 +60,7 @@ def render(data, folder):
         if isinstance(b, str):
             block = f'<p>{prose(b)}</p>'
         else:
-            check(isinstance(b, dict) and len(set(b) & set('h note quote stat steps image table break'.split())) == 1, '區塊格式錯誤')
+            check(isinstance(b, dict) and len(set(b) & set('h note quote stat steps image table grouped-list break'.split())) == 1, '區塊格式錯誤')
             if b.get('break') is True:
                 check(not br, '連續分頁')
                 br = True
@@ -59,12 +74,14 @@ def render(data, folder):
             elif 'steps' in b:
                 check(isinstance(b['steps'], list) and b['steps'], '空白步驟')
                 block = '<ol>' + ''.join(f'<li>{prose(x)}</li>' for x in b['steps']) + '</ol>'
+            elif 'grouped-list' in b:
+                block = grouped(b['grouped-list'],e,prose)
             elif 'table' in b:
                 rows = b['table']
                 check(isinstance(rows, list) and len(rows)>1 and all(isinstance(r,list) and len(r)==len(rows[0])<=3 and r for r in rows), '請拆分或修正表格')
                 def row(r, t):
                     return '<tr>'+''.join(f'<{t}>{prose(x)}</{t}>' for x in r)+'</tr>'
-                block = '<table><thead>'+row(rows[0],'th')+'</thead><tbody>'+''.join(row(r,'td') for r in rows[1:])+'</tbody></table>'
+                block = '<table>'+columns(rows)+'<thead>'+row(rows[0],'th')+'</thead><tbody>'+''.join(row(r,'td') for r in rows[1:])+'</tbody></table>'
             else:
                 if 'image' in b:
                     p = (folder / b['image']).resolve()
@@ -78,7 +95,7 @@ def render(data, folder):
                     obj = f'<strong>{e(b["stat"])}</strong>'
                 block = f'<figure>{obj}<figcaption>{prose(b["caption"])}</figcaption></figure>'
         if br:
-            block = block.replace('>', ' class="new">', 1)
+            block = re.sub(r'^<([a-z0-9]+)(?: class="([^"]+)")?>',lambda m:'<'+m[1]+' class="new '+(m[2] or '')+'">',block)
             br = False
         parts.append(block)
     check(not br, '結尾不應分頁')
@@ -90,6 +107,10 @@ def render(data, folder):
             check(u.scheme in ('http','https') and u.hostname and not u.username and not u.password and not re.search(r'[\s\\]', s['url']), '來源網址有誤')
             label = f'<a rel="noreferrer" href="{e(s["url"])}">{label}</a>'
         parts.append(f'<li id="ref{i}">{label}</li>')
+    from html import unescape
+    visible = unescape(re.sub('<[^>]+>', '', ' '.join(parts).split('<main>',1)[1].split('<footer>',1)[0]))
+    for term in terms:
+        check(term in visible, '缺少指定原文專名：'+term)
     return '\n'.join(parts) + '</ol></footer></main></body></html>'
 
 
@@ -126,8 +147,8 @@ def chromium(html, pdf, qa, report, web_only):
             browser.close()
             return
         page.emulate_media(media='print')
-        expected = page.evaluate('''() => Array.from(document.querySelectorAll("header,h1,h2,p,aside,blockquote,figcaption,strong,li,td,th,footer b"),x=>x.innerText)''')
-        headings = page.locator('h1,h2,footer b').all_inner_texts()
+        expected = page.evaluate('''() => Array.from(document.querySelectorAll("header,h1,h2,h3,h4,.member,.role,p,aside,blockquote,figcaption,strong,li,td,th,footer b"),x=>x.innerText)''')
+        headings = page.locator('h1,h2,h3,h4,footer b').all_inner_texts()
         links = set(page.locator('footer a').evaluate_all('els => els.map(e=>e.getAttribute("href"))'))
         page.pdf(path=str(pdf),prefer_css_page_size=True,print_background=True,tagged=True)
         browser.close()
@@ -163,7 +184,9 @@ def verify(html, pdf, qa, report, web_only, static):
             rect = pg.rect
             if abs(rect.width-283.46)>2 or abs(rect.height-504.57)>2:
                 errors.append(f'第 {i} 頁紙張尺寸錯誤')
-            t = clean(pg.get_text())
+            t = clean(pg.get_text(clip=fitz.Rect(0,0,rect.width,rect.height-20)))
+            if f'{i}/{len(doc)}' not in clean(pg.get_text(clip=fitz.Rect(0,rect.height-24,rect.width,rect.height))):
+                report['warnings'].append(f'第 {i} 頁缺少頁碼')
             texts.append(t)
             if not t or '\ufffd' in t or any(c[2]==0 for span in pg.get_texttrace() for c in span['chars'] if not chr(c[0]).isspace()):
                 errors.append(f'第 {i} 頁空白或可能缺字')
@@ -194,13 +217,32 @@ def main():
     qa = folder/'qa'
     qa.mkdir(parents=True,exist_ok=True)
     data = json.loads(args.input.read_text(encoding='utf8'))
-    html,pdf = folder/'article.html',folder/'article.pdf'
+    stem = filename(data)
+    html,pdf = folder/(stem+'.html'),folder/(stem+'.pdf')
     html.write_text(render(data,args.input.resolve().parent),encoding='utf8')
     if args.draft:
         print('僅草稿，未驗證',html)
         return
-    report = dict(overflow_px={},errors=[],warnings=[])
+    report = dict(overflow_px={},errors=[],warnings=[],style=style(data),html=html.name,
+                  pdf=None if args.html_only else pdf.name)
     verify(html,pdf,qa,report,args.html_only,args.static)
+    if not args.html_only:
+        import fitz
+        with fitz.open(pdf) as doc:
+            if clean(doc.metadata.get('title') or '') != clean(data['title']):
+                report['errors'].append('PDF 標題不符')
+            lines = {clean(''.join(span['text'] for span in line['spans']))
+                     for page in doc for block in page.get_text('dict',flags=0)['blocks']
+                     for line in block.get('lines',[])}
+            for term in data.get('terms',[]):
+                if not any(clean(term) in line for line in lines):
+                    report['errors'].append('請核對專名斷行或字形：'+term)
+            for b in data['blocks']:
+                if isinstance(b,dict) and 'grouped-list' in b:
+                    for group in b['grouped-list']['groups']:
+                        for name in group['items']:
+                            if not any(clean(name) in line for line in lines):
+                                report['errors'].append('名單項目斷行或缺失：'+name)
     result = json.dumps(report,ensure_ascii=False,indent=2)
     (qa/'report.json').write_text(result,encoding='utf8')
     print(result)

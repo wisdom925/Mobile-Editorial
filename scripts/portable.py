@@ -35,9 +35,9 @@ def fallback(html, pdf, qa, report, web_only):
     HTML(string=source).write_pdf(str(pdf))
     expected,headings = [],[]
     for el in root.iter():
-        if el.tag in 'h1 h2 p aside blockquote figcaption strong li td th b'.split():
+        if el.tag in 'h1 h2 h3 h4 p aside blockquote figcaption strong li td th b'.split() or el.get('class','').split(' ')[0] in ('member','role'):
             value = ''.join(el.itertext())
             expected.append(value)
-            if el.tag in ('h1','h2','b'):
+            if el.tag in ('h1','h2','h3','h4','b'):
                 headings.append(value)
     return expected,headings,{a.attrib['href'] for a in root.find('body/main/footer').iter('a')}

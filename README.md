@@ -4,6 +4,14 @@
 
 把 X 推文串、截圖和文章編成適合手機閱讀的刊物。一次產出可離線開啟的單檔 HTML 和 100 × 178 mm 直式 PDF，方便傳到 LINE。預設使用台灣正體中文，可指定其他語言。
 
+## 1.1 更新
+
+檔名依主題及日期產生。HTML 與 PDF 共用檔名主體，程式在 `build/qa/report.json` 回報實際檔名。自動調整表格欄寬，PDF 加入頁碼。設定 `kind` 選版型，`palette` 可用 indigo 或 ink。以 [分組名單](references/editing.md) 保留原文姓名，驗證人數與角色。指定 `terms` 可檢查缺漏的原文專名，需先由 Agent 從來源核對清單。
+
+沿用既有的鍵盤替代文字即可。載入技能後可搭配素材使用 mep（自動）、mepb（快報）、mepe（專題）、mept（技術）、mepm（雜誌）、mepi（投資）、mepj（日文）。短碼由 Agent 解讀。若平台無法自動載入，請明確指定 mobile-editorial。
+
+**從舊版升級** 請依文末步驟備份舊目錄並重新安裝。只更新原始碼不會替換個人技能目錄。使用自動化程式時請改讀報告中的 html 與 pdf 欄位。
+
 ## 直接貼給 Agent
 
 > 請從 https://github.com/wisdom925/Mobile-Editorial 安裝 mobile-editorial 到你自己的個人技能目錄。先讀 README.md 和 install.py，依你目前的身分選 claude、muse 或 hermes，在獨立環境執行安裝。保留現有不同版本。完成後用內附範例產生 HTML 和 PDF，回報安裝路徑、引擎、頁數、三種寬度的溢出結果及任何警告。若無法確認技能已載入，請明說。
@@ -48,7 +56,7 @@ PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
 "$PY" scripts/test_publish.py
 ```
 
-開啟 `build/article.html` 與 `build/article.pdf`。檢查 `build/qa/report.json` 的 errors、warnings、360／390／430 px 溢出值，以及同目錄的逐頁圖片。手動另存時紙張尺寸可能被系統改寫，分享時建議使用直接產生的 PDF。
+開啟報告中 html 和 pdf 欄位指向的成品（位於 build 目錄）。檢查 `build/qa/report.json` 的 errors、warnings、360／390／430 px 溢出值，以及同目錄的逐頁圖片。手動另存時紙張尺寸可能被系統改寫，分享時建議使用直接產生的 PDF。
 
 只需網頁可加 `--html-only`。Chromium 無法啟動時可加 `--static` 使用 WeasyPrint 70.0（Linux 預設安裝，其他系統需另裝及準備 Pango）。此模式僅模擬手機排版。請實際檢查字型、分頁及圖片清晰度。
 

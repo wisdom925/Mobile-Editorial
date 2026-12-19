@@ -4,6 +4,14 @@
 
 Turn X threads, screenshots and articles into a self-contained HTML page and a 100 × 178 mm portrait PDF for phones. The default language is Traditional Chinese (Taiwan). Ask for English or another language in your prompt.
 
+## Changes in 1.1
+
+Topic-based filenames include a date when supplied. Read the actual html and pdf names from `build/qa/report.json`. Tables use content-aware column widths and PDFs include page numbers. Set `kind` to select a layout and optionally choose an indigo or ink `palette`. [Grouped lists](references/editing.md) validate counts and roles. Supply verified original names in `terms` to detect missing spellings.
+
+Existing keyboard expansions still work. Once loaded, the agent can interpret mep (auto), mepb (brief), mepe (feature), mept (technical), mepm (magazine), mepi (investment) and mepj (Japanese) with your source. If discovery fails, name mobile-editorial explicitly.
+
+**Upgrading** Back up the installed copy and reinstall as described below. Pulling the repository alone leaves installed copies unchanged. Update scripts to read the html and pdf fields from the report.
+
 ## Paste this into your agent
 
 > Install mobile-editorial from https://github.com/wisdom925/Mobile-Editorial for your own user account. Read README.en.md and install.py first. Choose claude, muse or hermes for your host. Use the isolated runtime and preserve any different existing installation. Render the included example as HTML and PDF. Report the install path, rendering engine, page count, overflow at all three widths and any warnings. Tell me if you cannot confirm skill discovery.
@@ -48,7 +56,7 @@ PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
 "$PY" scripts/test_publish.py
 ```
 
-Open `build/article.html` and `build/article.pdf`. Review errors, warnings and overflow at 360, 390 and 430 px in `build/qa/report.json`. Inspect each page image in that directory. Share the generated PDF for consistent sizing because manual printing may override the page dimensions.
+Open the files named by the html and pdf fields under build. Review errors, warnings and overflow at 360, 390 and 430 px in `build/qa/report.json`. Inspect each page image in that directory. Share the generated PDF for consistent sizing because manual printing may override the page dimensions.
 
 Use `--html-only` for web output. If Chromium cannot launch, use `--static` with WeasyPrint 70.0 (included on Linux, requires a separate installation and Pango elsewhere). This mode simulates mobile layout. Check typography, page breaks and image clarity visually.
 

@@ -36,3 +36,26 @@ footer b{color:var(--accent)}a{text-underline-offset:.2em}
  img{max-height:113mm;object-fit:contain}
  .new{break-before:page}
 }
+
+/* 1.1 · Phone rosters and short proper names */
+body[data-palette="indigo"]{--accent:#58418b;--ink:#272038;--paper:#fcfaff;--wash:#f0ecfa}
+body[data-palette="ink"]{--accent:#293c50;--ink:#161a1e;--paper:white;--wash:#eef1f4}
+h1,h2,h3,h4{text-wrap:balance}
+.term,.member{display:inline-block;max-width:100%;vertical-align:top;break-inside:avoid}
+.roster{margin:1.25em 0;border-top:2px solid var(--accent)}
+.roster h3{margin:.48em 0 .22em;font-size:1.16em;line-height:1.35;color:var(--accent)}
+.role{font-size:.91em;margin-bottom:.4em}
+.subgroup{border-top:1px solid #abb3b866;padding:.4em 0}
+.subgroup h4{margin:0 0 .2em;font-size:.83em;color:var(--accent);letter-spacing:.05em}
+.member{line-height:1.65;font-size:.96em;padding-right:.14em}
+.cols3 .member{width:33.33%}.cols2 .member{width:50%}.cols1 .member{width:100%}
+.marked{font-weight:bold;color:var(--accent)}
+@media screen and (max-width:319px){.cols3 .member{width:50%}}
+@media print{
+ body[data-palette]{background:white}
+ .roster,.subgroup{break-inside:avoid}
+ h3,h4,.role{break-after:avoid}
+ .roster{margin:.8em 0}
+ .subgroup{padding:.32em 0}
+}
+@page{margin-bottom:10mm;@bottom-center{content:counter(page) "  /  " counter(pages);font:9pt sans-serif;color:#59616a}}
