@@ -1,8 +1,30 @@
-# Mobile Editorial
+# Editorial Publisher 2.0
 
 **繁體中文** · [English](README.en.md)
 
-把 X 推文串、截圖和文章編成適合手機閱讀的刊物。一次產出可離線開啟的單檔 HTML 和 100 × 178 mm 直式 PDF，方便傳到 LINE。預設使用台灣正體中文，可指定其他語言。
+一份素材可以產出手機單檔 HTML、手機直式 PDF、電腦互動 HTML 和 A4 PDF。預設台灣正體中文。保留技能識別名稱 `mobile-editorial`、原安裝路徑、既有手機指令與檔名。
+
+## 2.0 快速使用
+
+> 使用 mobile-editorial，以 aep 模式把這份資料製成手機與電腦報告，核對來源後交付四份檔案。
+
+| 短碼 | 交付內容 |
+|---|---|
+| mep | 手機 HTML 和 100 × 178 mm PDF（預設） |
+| dep | 電腦 HTML 和 A4 PDF，自動選版 |
+| depx / depr | 主管決策 / 投資研究 |
+| dept / depe | 工程技術 / 深度專題 |
+| aep | 手機與電腦共四檔 |
+
+短碼由 Agent 解讀，若未自動載入請加上技能名稱。電腦版含目錄、章節收合、表格篩選、排序與重設。操作需開啟 JavaScript，列印保留所有資料。手機寬表自動拆分，每段保留第一欄。電腦遇七欄以上預設整份橫印。詳見[電腦版編輯指南](references/desktop.md)與[虛構數據範例](assets/desktop-example.json)。
+
+安裝後在原始專案執行以下命令。可用 `--orientation portrait` 或 `--orientation landscape` 指定紙張方向。報告位於 `build-all/qa/report.json`，從 editions.mobile 與 editions.desktop 讀取檔名，電腦驗收寬度為 1024、1280、1440 px。
+
+```sh
+PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
+"$PY" scripts/publish.py assets/desktop-example.json --mode aep --out build-all
+"$PY" scripts/test_editions.py
+```
 
 ## 1.1 更新
 

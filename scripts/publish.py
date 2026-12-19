@@ -2,6 +2,7 @@
 import argparse, base64, json, os, re, shutil, unicodedata
 from pathlib import Path
 from html import escape
+from editions import prepare, finish, extra, WIDTHS, PAPER, PROFILES, COMMANDS, MOBILE
 from editorial import filename, style, columns, grouped
 from urllib.parse import urlsplit
 
@@ -60,7 +61,7 @@ def render(data, folder):
         if isinstance(b, str):
             block = f'<p>{prose(b)}</p>'
         else:
-            check(isinstance(b, dict) and len(set(b) & set('h note quote stat steps image table grouped-list break'.split())) == 1, '區塊格式錯誤')
+            check(isinstance(b, dict) and len(set(b) & set('h note quote stat steps image table grouped-list metrics charts break'.split())) == 1, '區塊格式錯誤')
             if b.get('break') is True:
                 check(not br, '連續分頁')
                 br = True
@@ -76,9 +77,11 @@ def render(data, folder):
                 block = '<ol>' + ''.join(f'<li>{prose(x)}</li>' for x in b['steps']) + '</ol>'
             elif 'grouped-list' in b:
                 block = grouped(b['grouped-list'],e,prose)
+            elif 'metrics' in b or 'charts' in b:
+                block = extra(b,prose)
             elif 'table' in b:
                 rows = b['table']
-                check(isinstance(rows, list) and len(rows)>1 and all(isinstance(r,list) and len(r)==len(rows[0])<=3 and r for r in rows), '請拆分或修正表格')
+                check(isinstance(rows, list) and len(rows)>1 and all(isinstance(r,list) and len(r)==len(rows[0])<=(10 if data.get('_target')=='desktop' else 3) and r for r in rows), '請拆分或修正表格')
                 def row(r, t):
                     return '<tr>'+''.join(f'<{t}>{prose(x)}</{t}>' for x in r)+'</tr>'
                 block = '<table>'+columns(rows)+'<thead>'+row(rows[0],'th')+'</thead><tbody>'+''.join(row(r,'td') for r in rows[1:])+'</tbody></table>'
@@ -111,7 +114,7 @@ def render(data, folder):
     visible = unescape(re.sub('<[^>]+>', '', ' '.join(parts).split('<main>',1)[1].split('<footer>',1)[0]))
     for term in terms:
         check(term in visible, '缺少指定原文專名：'+term)
-    return '\n'.join(parts) + '</ol></footer></main></body></html>'
+    return finish('\n'.join(parts) + '</ol></footer></main></body></html>',data)
 
 
 def clean(s):
@@ -131,23 +134,37 @@ def chromium(html, pdf, qa, report, web_only):
                     break
         browser = pw.chromium.launch(executable_path=exe)
         page = browser.new_page(offline=True)
+        page.on('pageerror',lambda err: errors.append('JavaScript: '+str(err)))
         page.goto(html.as_uri())
         page.evaluate('document.fonts.ready')
         if not page.evaluate('Array.from(document.images).every(i=>i.complete && i.naturalWidth>0)'):
             errors.append('圖片載入失敗')
-        for w in (360,390,430):
+        for w in WIDTHS[report['target']]:
             page.set_viewport_size({'width':w,'height':844})
             overflow = page.evaluate('''() => Math.max(document.documentElement.scrollWidth-innerWidth,
               ...Array.from(document.querySelectorAll("main *"), x=>Math.max(0,x.getBoundingClientRect().right-innerWidth,-x.getBoundingClientRect().left)))''')
             report['overflow_px'][w] = overflow
             if overflow>1:
                 errors.append(f'{w}px 橫向溢出')
-            page.screenshot(path=str(qa/f'mobile-{w}.png'),full_page=True)
+            page.screenshot(path=str(qa/f"{report['target']}-{w}.png"),full_page=True)
+        if report['target']=='desktop':
+            for table in page.locator('table').all():
+                if not table.evaluate('''t => {
+                    const controls=t.previousElementSibling;
+                    const box=controls.querySelector('input');
+                    if (!box) return false;
+                    box.value='__qa_not_found_7729__';
+                    box.dispatchEvent(new Event('input'));
+                    const hidden=Array.from(t.tBodies[0].rows).every(r=>r.offsetHeight===0);
+                    controls.querySelector('button').click();
+                    return hidden && Array.from(t.tBodies[0].rows).every(r=>r.offsetHeight>0);
+                }'''):
+                    errors.append('表格篩選驗收失敗')
         if web_only:
             browser.close()
             return
         page.emulate_media(media='print')
-        expected = page.evaluate('''() => Array.from(document.querySelectorAll("header,h1,h2,h3,h4,.member,.role,p,aside,blockquote,figcaption,strong,li,td,th,footer b"),x=>x.innerText)''')
+        expected = page.evaluate('''() => Array.from(document.querySelectorAll("header,h1,h2,h3,h4,.metrics small,.bar span,.member,.role,p,aside,blockquote,figcaption,strong,li,td,th,footer b"),x=>x.innerText)''')
         headings = page.locator('h1,h2,h3,h4,footer b').all_inner_texts()
         links = set(page.locator('footer a').evaluate_all('els => els.map(e=>e.getAttribute("href"))'))
         page.pdf(path=str(pdf),prefer_css_page_size=True,print_background=True,tagged=True)
@@ -182,7 +199,8 @@ def verify(html, pdf, qa, report, web_only, static):
         for i,pg in enumerate(doc,1):
             pg.get_pixmap(matrix=fitz.Matrix(2,2)).save(str(qa/f'page-{i:03}.png'))
             rect = pg.rect
-            if abs(rect.width-283.46)>2 or abs(rect.height-504.57)>2:
+            pw,ph = PAPER[report['paper']]
+            if abs(rect.width-pw)>2 or abs(rect.height-ph)>2:
                 errors.append(f'第 {i} 頁紙張尺寸錯誤')
             t = clean(pg.get_text(clip=fitz.Rect(0,0,rect.width,rect.height-20)))
             if f'{i}/{len(doc)}' not in clean(pg.get_text(clip=fitz.Rect(0,rect.height-24,rect.width,rect.height))):
@@ -205,25 +223,67 @@ def verify(html, pdf, qa, report, web_only, static):
                 errors.append('請核對 PDF 文字或跨頁順序：'+line[:28])
 
 
-def main():
+def cli():
     parser = argparse.ArgumentParser()
     parser.add_argument('input',type=Path)
     parser.add_argument('--out',type=Path,default=Path('build'))
     parser.add_argument('--draft',action='store_true')
     parser.add_argument('--html-only',action='store_true')
     parser.add_argument('--static',action='store_true',help='Use optional WeasyPrint fallback')
+    parser.add_argument('--target',choices=['mobile','desktop','both'])
+    parser.add_argument('--profile',choices=PROFILES)
+    parser.add_argument('--orientation',choices=['auto','portrait','landscape'])
+    parser.add_argument('--mode',choices=[*MOBILE,*COMMANDS,'aep'])
     args = parser.parse_args()
     folder = args.out.resolve()
     qa = folder/'qa'
     qa.mkdir(parents=True,exist_ok=True)
     data = json.loads(args.input.read_text(encoding='utf8'))
-    stem = filename(data)
+    mode = args.mode or data.get('mode')
+    if mode in MOBILE:
+        if MOBILE[mode]:
+            data['style'] = MOBILE[mode]
+        target = 'mobile'
+    elif mode in COMMANDS:
+        target = 'desktop'
+    elif mode=='aep':
+        target = 'both'
+    elif mode is None:
+        target = data.get('target','mobile')
+    else:
+        parser.error('Unknown mode')
+    target = args.target or target
+    if target not in ('mobile','desktop','both'):
+        parser.error('Unknown target')
+    outputs = {}
+    for device in (('mobile','desktop') if target=='both' else (target,)):
+        article = prepare(data,device,args.profile or COMMANDS.get(mode),args.orientation)
+        stem = filename(article)
+        if device=='desktop':
+            stem += '_電腦版'
+        elif target=='both':
+            stem += '_手機版'
+        dest = qa/device if target=='both' else qa
+        dest.mkdir(exist_ok=True)
+        outputs[device] = publish(args,article,folder,dest,stem)
+    if args.draft:
+        return
+    if target=='both':
+        result = dict(target=target,editions=outputs,
+                      errors=[k for k,v in outputs.items() if v['errors']])
+        (qa/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
+    if any(v['errors'] for v in outputs.values()):
+        raise SystemExit(1)
+
+
+def publish(args,data,folder,qa,stem):
     html,pdf = folder/(stem+'.html'),folder/(stem+'.pdf')
     html.write_text(render(data,args.input.resolve().parent),encoding='utf8')
     if args.draft:
         print('僅草稿，未驗證',html)
         return
-    report = dict(overflow_px={},errors=[],warnings=[],style=style(data),html=html.name,
+    report = dict(target=data['_target'],paper=data['_paper'],profile=data['_profile'],
+                  overflow_px={},errors=[],warnings=[],style=style(data),html=html.name,
                   pdf=None if args.html_only else pdf.name)
     verify(html,pdf,qa,report,args.html_only,args.static)
     if not args.html_only:
@@ -246,9 +306,8 @@ def main():
     result = json.dumps(report,ensure_ascii=False,indent=2)
     (qa/'report.json').write_text(result,encoding='utf8')
     print(result)
-    if report['errors']:
-        raise SystemExit(1)
+    return report
 
 
 if __name__ == '__main__':
-    main()
+    cli()

@@ -1,8 +1,30 @@
-# Mobile Editorial
+# Editorial Publisher 2.0
 
 [繁體中文](README.md) · **English**
 
-Turn X threads, screenshots and articles into a self-contained HTML page and a 100 × 178 mm portrait PDF for phones. The default language is Traditional Chinese (Taiwan). Ask for English or another language in your prompt.
+Publish offline mobile HTML, phone PDF, interactive desktop HTML and A4 PDF from a single source. The skill ID remains `mobile-editorial`. Existing mobile prompts, paths and filenames still work. Default language is Traditional Chinese (Taiwan). Specify another language in your request.
+
+## Quick start for 2.0
+
+> Use mobile-editorial in aep mode. Check sources and deliver English mobile and desktop editions of this material as four files.
+
+| Shortcut | Output |
+|---|---|
+| mep | Mobile HTML and 100 × 178 mm PDF (default) |
+| dep | Desktop HTML and A4 PDF with automatic layout |
+| depx / depr | Executive / research |
+| dept / depe | Technical / editorial |
+| aep | All four files |
+
+Shortcuts are interpreted by the agent. Include the skill ID if needed for discovery. Desktop HTML includes navigation, collapsible sections and sortable, filterable tables with reset. Interactivity needs JavaScript. Printing includes all rows. Narrow editions split wide tables and repeat the key column. Seven or more columns trigger landscape A4. See the [desktop guide](references/desktop.md) and [synthetic dataset](assets/desktop-example.json).
+
+After setup run these commands from the checkout. Override paper orientation with `--orientation portrait` or `--orientation landscape`. Read filenames from editions.mobile and editions.desktop in `build-all/qa/report.json`. Desktop checks cover 1024, 1280 and 1440 px.
+
+```sh
+PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
+"$PY" scripts/publish.py assets/desktop-example.json --mode aep --out build-all
+"$PY" scripts/test_editions.py
+```
 
 ## Changes in 1.1
 

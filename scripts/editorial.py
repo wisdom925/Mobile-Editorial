@@ -4,7 +4,7 @@ from html import escape
 import re
 import unicodedata as ud
 
-STYLES = {'event':'brief', 'schedule':'brief', 'research':'brief',
+STYLES = {'executive':'brief','decision':'brief','event':'brief', 'schedule':'brief', 'research':'brief',
           'investment':'brief', 'interview':'magazine', 'blog':'magazine',
           'technical':'technical', 'comparison':'technical', 'feature':'editorial'}
 

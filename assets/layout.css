@@ -59,3 +59,14 @@ h1,h2,h3,h4{text-wrap:balance}
  .subgroup{padding:.32em 0}
 }
 @page{margin-bottom:10mm;@bottom-center{content:counter(page) "  /  " counter(pages);font:9pt sans-serif;color:#59616a}}
+
+/* Summary figures and paired comparisons share the same source in both editions. */
+.metrics,.charts{margin:1em 0}.metrics{break-inside:avoid}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em}
+.metrics>div,.chart{border-top:2px solid var(--accent);padding:.4em 0}
+.metrics strong{font:700 1.45em/1.4 var(--sans);font-variant-numeric:tabular-nums}
+.chart{margin:.7em 0;break-inside:avoid}
+.chart figcaption{font-weight:bold;margin:0 0 .6em}
+.bar{font-size:.89em;font-variant-numeric:tabular-nums;margin:.5em 0;break-inside:avoid}
+.bar span+span{float:right;margin-left:.4em}
+.bar i{clear:both;display:block;border-bottom:.44em solid var(--accent);margin-top:.15em}
