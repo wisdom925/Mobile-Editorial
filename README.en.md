@@ -1,8 +1,12 @@
-# Editorial Publisher 2.1
+# Editorial Publisher 2.1.1
 
 [繁體中文](README.md) · **English**
 
 Publish offline mobile HTML, phone PDF, interactive desktop HTML and A4 PDF from a single source. The skill ID remains `mobile-editorial`. Existing mobile prompts, paths and filenames still work. Default language is Traditional Chinese (Taiwan). Specify another language in your request.
+
+## 2.1.1 font hotfix
+
+Based on the macOS results in [Issue #2](https://github.com/wisdom925/Mobile-Editorial/issues/2), the sans stack prefers Noto Sans CJK TC, Noto Sans TC, Heiti TC, then PingFang TC. The [Issue #1](https://github.com/wisdom925/Mobile-Editorial/issues/1) fixture, control title and technical variant must pass Chromium on the first render with no errors, warnings or `first_attempt`. Tests check the page bounds of all non-whitespace characters. Normal publishing retains the font retry.
 
 ## 2.1 readability and QA
 
@@ -18,7 +22,7 @@ PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
 "$PY" -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
-## Quick start for 2.1
+## Quick start
 
 > Use mobile-editorial in aep mode. Check sources and deliver English mobile and desktop editions of this material as four files.
 

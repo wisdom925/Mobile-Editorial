@@ -1,4 +1,4 @@
-"""Editorial Publisher 2.1: semantic tokens, table layout and PDF diagnostics."""
+"""Editorial Publisher 2.1.1: semantic tokens, table layout and PDF diagnostics."""
 from html import escape
 import re
 

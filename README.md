@@ -1,8 +1,12 @@
-# Editorial Publisher 2.1
+# Editorial Publisher 2.1.1
 
 **繁體中文** · [English](README.en.md)
 
 一份素材可以產出手機單檔 HTML、手機直式 PDF、電腦互動 HTML 和 A4 PDF。預設台灣正體中文。保留技能識別名稱 `mobile-editorial`、原安裝路徑、既有手機指令與檔名。
+
+## 2.1.1 字型修補
+
+依 [Issue #2](https://github.com/wisdom925/Mobile-Editorial/issues/2) 的 macOS 實測，繁中黑體依序優先使用 Noto Sans CJK TC、Noto Sans TC、Heiti TC、PingFang TC。Chromium 跑 [Issue #1](https://github.com/wisdom925/Mobile-Editorial/issues/1) 原稿、對照標題和 technical 版時，首次輸出必須沒有錯誤與警告，且不能出現 `first_attempt`。另檢查所有非空白字元的頁面邊界。一般文章保留字型重試機制。
 
 ## 2.1 閱讀與驗收
 
@@ -18,7 +22,7 @@ PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
 "$PY" -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
-## 2.1 快速使用
+## 快速使用
 
 > 使用 mobile-editorial，以 aep 模式把這份資料製成手機與電腦報告，核對來源後交付四份檔案。
 

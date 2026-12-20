@@ -42,6 +42,10 @@ class Regression(unittest.TestCase):
     def check_fixture(self, name, *flags):
         r,out = self.build(name,*flags)
         self.assertEqual(r['engine'], 'WeasyPrint' if '--static' in flags else 'Chromium')
+        self.assertEqual(r['version'],'2.1.1')
+        if r['engine']=='Chromium':
+            self.assertNotIn('first_attempt',r,'Issue #2: first render must pass without a font retry')
+            self.assertEqual(r['warnings'],[])
         self.assertEqual(r['pages'],1)
         self.assertEqual(r['comparisons'],0)
         with fitz.open(out/r['pdf']) as doc:
@@ -53,7 +57,7 @@ class Regression(unittest.TestCase):
             chars = [c for b in page.get_text('rawdict',flags=0,clip=fitz.INFINITE_RECT())['blocks']
                      for line in b.get('lines',[]) for span in line['spans'] for c in span['chars']]
             for ch in chars:
-                if ch['c']=='一':
+                if not ch['c'].isspace():
                     self.assertTrue(page.rect.contains(fitz.Rect(ch['bbox'])),ch)
             if self.data['title'].startswith('一'):
                 k = next(i for i,c in enumerate(chars) if c['c']=='份')
@@ -69,6 +73,17 @@ class Regression(unittest.TestCase):
     def test_control(self):
         self.data['title']='全年交易只佔 1/20'
         self.check_fixture('control')
+
+    def test_technical(self):
+        self.data['style']='technical'
+        self.check_fixture('technical')
+
+    def test_font_priority(self):
+        # The current host may not have either macOS font installed.
+        css=(publish.ASSETS/'layout.css').read_text(encoding='utf8')
+        stack=re.search(r'--sans:([^;]+);',css).group(1)
+        names=[item.strip().strip('"') for item in stack.split(',')]
+        self.assertEqual(names[:4],['Noto Sans CJK TC','Noto Sans TC','Heiti TC','PingFang TC'])
 
     def test_static(self):
         try:

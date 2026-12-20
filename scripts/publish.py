@@ -303,7 +303,7 @@ def cli():
     if args.draft:
         return
     if target=='both':
-        result = dict(version='2.1',target=target,editions=outputs,
+        result = dict(version='2.1.1',target=target,editions=outputs,
                       errors=[k for k,v in outputs.items() if v['errors']],
                       warnings=[k for k,v in outputs.items() if v['warnings']],
                       info=['各版檢查詳情請見 editions'])
@@ -321,7 +321,7 @@ def publish(args,data,folder,qa,stem):
     if args.draft:
         print('僅草稿，未驗證',html)
         return
-    base = dict(version='2.1',platform=platform.system()+' '+platform.machine(),target=data['_target'],paper=data['_paper'],profile=data['_profile'],
+    base = dict(version='2.1.1',platform=platform.system()+' '+platform.machine(),target=data['_target'],paper=data['_paper'],profile=data['_profile'],
                   style=style(data),html=html.name,
                   pdf=None if args.html_only else pdf.name)
     def inspect():
