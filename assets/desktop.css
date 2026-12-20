@@ -1,4 +1,4 @@
-body[data-profile]{font:17px/1.75 var(--sans);--paper:#faf9f5}
+body[data-profile]{font:var(--body-size)/1.75 var(--sans);--paper:#faf9f5}
 body[data-profile="executive"]{--accent:#00634e;--wash:#e6f3eb;--ink:#112c29;--display:var(--sans)}
 body[data-profile="technical"]{--accent:#105fa0;--wash:#e5f0fa;--ink:#142c3f;--display:var(--sans)}
 body[data-profile="research"]{--accent:#993b18;--wash:#f7ece3;--ink:#2c2620}

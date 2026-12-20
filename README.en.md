@@ -1,8 +1,17 @@
-# Editorial Publisher 2.1.1
+# Editorial Publisher 2.2
 
 [繁體中文](README.md) · **English**
 
 Publish offline mobile HTML, phone PDF, interactive desktop HTML and A4 PDF from a single source. The skill ID remains `mobile-editorial`. Existing mobile prompts, paths and filenames still work. Default language is Traditional Chinese (Taiwan). Specify another language in your request.
+
+## Reader controls in 2.2
+
+Open the bottom-right reader menu in either HTML edition. Existing mep, dep and aep prompts still work.
+
+- Keep the original design or switch to Paper, Minimal, Blueprint, Financial or Magazine. Choose system, light or dark mode and 85–160% type. Tap the percentage to reset.
+- Track reading progress, activate highlighting, select text within one paragraph and save. Tap a highlight to remove it. Settings and selection offsets stay in local browser storage when available. They do not sync across devices.
+- PNG captures the expanded, filtered article without reader controls or private highlights. For very long pages or incompatible browsers use PDF. Printing restores full content and original styling. Open in a browser if your previewer disables scripts.
+- Automatic section numbers and six labeled note types are documented in the [editing guide](references/editing.md). Assets are embedded in the output. Regenerate older HTML to get the new controls.
 
 ## 2.1.1 font hotfix
 
@@ -101,3 +110,7 @@ Open the files named by the html and pdf fields under build. Review errors, warn
 Use `--html-only` for web output. If Chromium cannot launch, use `--static` with WeasyPrint 70.0 (included on Linux, requires a separate installation and Pango elsewhere). This mode simulates mobile layout. Check typography, page breaks and image clarity visually.
 
 To update, run `git pull --ff-only` in the source checkout, move the previous installed directory outside the skill search path as a backup and rerun setup. To uninstall, move the relevant skill directory out of the search path. Remove the shared runtime only after all hosts have stopped using it.
+
+## Acknowledgements
+
+[Answer me with HTML](https://github.com/QingYunA/answer-me-with-html) inspired the theme controls, reading adjustments and document navigation. The reader interface, styles and publishing code were independently implemented. No code or assets were copied from that project.

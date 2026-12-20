@@ -42,7 +42,7 @@ class Regression(unittest.TestCase):
     def check_fixture(self, name, *flags):
         r,out = self.build(name,*flags)
         self.assertEqual(r['engine'], 'WeasyPrint' if '--static' in flags else 'Chromium')
-        self.assertEqual(r['version'],'2.1.1')
+        self.assertEqual(r['version'],'2.2')
         if r['engine']=='Chromium':
             self.assertNotIn('first_attempt',r,'Issue #2: first render must pass without a font retry')
             self.assertEqual(r['warnings'],[])

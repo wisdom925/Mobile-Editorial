@@ -63,6 +63,9 @@ def render(data, folder):
 <header><button onclick="window.print()">另存 PDF</button>{heading}</header>
 <h1>{title}</h1><p class="lead">{prose(data['lead'])}</p>''']
     br = False
+    number = 0
+    numbered = data.get('numbered',sum(isinstance(b,dict) and 'h' in b for b in data['blocks'])>=2)
+    check(isinstance(numbered,bool),'numbered 必須是布林值')
     for index,b in enumerate(data['blocks']):
         if isinstance(b, str):
             block = f'<p>{prose(b)}</p>'
@@ -73,9 +76,16 @@ def render(data, folder):
                 br = True
                 continue
             if 'h' in b:
-                block = f'<h2>{e(b["h"])}</h2>'
+                number += 1
+                prefix = f'<span class="chapter">{number:02d}</span>' if numbered else ''
+                block = f'<h2>{prefix}{e(b["h"])}</h2>'
             elif 'note' in b:
-                block = f'<aside>{prose(b["note"])}</aside>'
+                tone = b.get('tone')
+                signals = dict(conclusion='結論',fact='已確認',insight='分析',warning='風險',
+                               unverified='待查證',critical='重大異常')
+                check(tone is None or tone in signals,'未知提示類別')
+                block = (f'<aside data-tone="{tone}"><span class="signal">{signals[tone]}</span>{prose(b["note"])}</aside>'
+                         if tone else f'<aside>{prose(b["note"])}</aside>')
             elif 'quote' in b:
                 block = f'<blockquote>「{prose(b["quote"])}」<small>{prose(b["by"])}</small></blockquote>'
             elif 'steps' in b:
@@ -127,7 +137,15 @@ def render(data, folder):
     visible = unescape(re.sub('<[^>]+>', '', ' '.join(parts).split('<main>',1)[1].split('<footer>',1)[0]))
     for term in terms:
         check(term in visible, '缺少指定原文專名：'+term)
-    return finish('\n'.join(parts) + '</ol></footer></main></body></html>',data)
+    output = finish('\n'.join(parts) + '</ol></footer></main></body></html>',data)
+    reader_theme = data.get('reader_theme','original')
+    check(reader_theme in ('original','paper','minimal','blueprint','financial','magazine'),'未知閱讀主題')
+    reader_css = (ASSETS/'reader.css').read_text(encoding='utf8')
+    reader_js = (ASSETS/'reader.js').read_text(encoding='utf8')
+    export = escape(data.get('_export') or filename(data))
+    return (output.replace('</style>',reader_css+'</style>',1)
+            .replace('<body ',f'<body data-theme="{reader_theme}" data-export="{export}" ',1)
+            .replace('</body>','<script>'+reader_js+'</script></body>',1))
 
 
 def clean(s):
@@ -303,7 +321,7 @@ def cli():
     if args.draft:
         return
     if target=='both':
-        result = dict(version='2.1.1',target=target,editions=outputs,
+        result = dict(version='2.2',target=target,editions=outputs,
                       errors=[k for k,v in outputs.items() if v['errors']],
                       warnings=[k for k,v in outputs.items() if v['warnings']],
                       info=['各版檢查詳情請見 editions'])
@@ -314,14 +332,14 @@ def cli():
 
 def publish(args,data,folder,qa,stem):
     html,pdf = folder/(stem+'.html'),folder/(stem+'.pdf')
-    data = dict(data,_alternate=False)
+    data = dict(data,_alternate=False,_export=stem)
     def reflow(indices):
         html.write_text(render(dict(data,_stack=indices),args.input.resolve().parent),encoding='utf8')
     reflow(set())
     if args.draft:
         print('僅草稿，未驗證',html)
         return
-    base = dict(version='2.1.1',platform=platform.system()+' '+platform.machine(),target=data['_target'],paper=data['_paper'],profile=data['_profile'],
+    base = dict(version='2.2',platform=platform.system()+' '+platform.machine(),target=data['_target'],paper=data['_paper'],profile=data['_profile'],
                   style=style(data),html=html.name,
                   pdf=None if args.html_only else pdf.name)
     def inspect():

@@ -1,9 +1,9 @@
 ---
 name: mobile-editorial
-description: Editorial Publisher 2.1.1。製作電腦版 HTML、A4 直橫式 PDF、手機與電腦雙版本報告。支援使用者直接以 dep、depx、depr、dept、depe、aep、 mep、mepb、mepe、mept、mepm、mepi、mepj 搭配素材呼叫。將 X／Twitter 推文串、圖片截圖、文章或混合來源編輯成手機可讀的繁中專題、技術圖解、研究快報或雜誌訪談，製作離線單檔 HTML 與可分享的直式 PDF。Use for desktop reports, executive briefings, research, technical comparisons, mobile-first editorial HTML, phone PDF, LINE 分享及圖文出版。一般翻譯、純摘要或未要求製作檔案時不主動產檔。
+description: Editorial Publisher 2.2。製作電腦版 HTML、A4 直橫式 PDF、手機與電腦雙版本報告。支援使用者直接以 dep、depx、depr、dept、depe、aep、 mep、mepb、mepe、mept、mepm、mepi、mepj 搭配素材呼叫。將 X／Twitter 推文串、圖片截圖、文章或混合來源編輯成手機可讀的繁中專題、技術圖解、研究快報或雜誌訪談，製作離線單檔 HTML 與可分享的直式 PDF。Use for desktop reports, executive briefings, research, technical comparisons, mobile-first editorial HTML, phone PDF, LINE 分享及圖文出版。一般翻譯、純摘要或未要求製作檔案時不主動產檔。
 ---
 
-# Editorial Publisher 2.1.1
+# Editorial Publisher 2.2
 
 使用者明確點名本技能並提供素材即視為要求出版，預設交付 HTML 和 PDF。若指定單一格式、語言、篇幅或讀者，以指定內容為準。僅詢問方法時直接回答。完全沒有素材或主題才先詢問。
 
@@ -25,7 +25,15 @@ description: Editorial Publisher 2.1.1。製作電腦版 HTML、A4 直橫式 PDF
 3. 只要有分隊、分期或分類名單，必須依 references/editing.md 使用 grouped-list。不可將整份名單串成段落。隊長仍計入成員一次。跨隊檢查重複、漏列和總人數。先驗證總數再交付。
 4. 提供 filename 短主題及 date 刊物日期，日期不明用當地製作日，與活動日分開。檔名、HTML 與 PDF 標題使用相同主題。以 qa/report.json 的 html 與 pdf 值定位並直接附上實體檔，保留檔名，勿改回 article 或只修改顯示名稱。只分享本次成功輸出。
 
-## 2.1.1 排版驗收
+## 2.2 閱讀體驗
+
+- assets/reader.css 和 assets/reader.js 是兩個版本共用的必要本地資源。產出 HTML 後無需另外附上，勿插入外部 CDN。執行 scripts/test_reader.py 驗收離線互動。
+- 版型依閱讀任務選，配色依內容來源與品牌選。保留原始版型配色為預設。可選 reader_theme 為 paper、minimal、blueprint、financial 或 magazine。深色模式獨立於主題，遵循系統或讀者選擇。閱讀偏好與畫線只留在瀏覽器，不隨分享傳送。瀏覽器阻擋腳本時仍保留正文，互動需在允許 JavaScript 的瀏覽器開啟。
+- 兩個以上小節自動編號。若標題本身已有編號，設定 numbered 為 false。導言須提出具體判斷、數據或場景，省略空泛副標。用有來源的產品圖片與圖表，勿為視覺效果杜撰數字。
+- 依 references/editing.md 的 note 和 tone 標示結論、已確認、分析、風險、待查證與重大異常。避免每段都加框。未查證的原文不得用 fact。不要將偏好顏色當證據強度。
+- 手機、電腦 QA 保留原有基準，另檢查深色、放大字級、列印與閱讀工具分離。交付用 PDF 以出版程式產物為準。PNG 僅供讀者自行匯出目前展開及篩選後的文章，預設不多交付圖片。
+
+## 排版驗收
 
 - scripts/readability.py 保護常見日期、金融代號、百分比及數值單位。手機表格保留短詞，長句優先改成段落或指定 layout 為 compare，見 references/editing.md。對照 HTML 和 PDF 檢查表格、標題、引言及來源清單。禁止為了通過檢查改寫標題首字或省略文字。
 - 本機優先使用 Noto Sans CJK TC、Noto Sans TC、Noto Serif CJK TC 等字型，缺少時回退至系統字型。無 Noto 繁中黑體時優先選 Heiti TC，再選 PingFang TC。換機時字型不一定相同。Chromium 若遇文字異常會以備援列印樣式重新驗證一次，檢查 first_attempt、geometry 與最終預覽。保留原文，若仍出錯，改用 --static 另建新目錄測試並標明引擎差異。
