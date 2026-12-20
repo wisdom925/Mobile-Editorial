@@ -34,8 +34,13 @@ def units(text):
 
 
 def columns(rows):
-    sizes = [max(min(24,units(str(cell))) for cell in col) for col in zip(*rows)]
-    weights = [max(6,min(18,n)) for n in sizes]
+    weights = []
+    for col in zip(*rows):
+        lengths = [units(str(cell)) for cell in col]
+        # Respect labels and typical contents without letting one outlier dominate.
+        body = lengths[1:]
+        typical = sum(body)/len(body)
+        weights.append(max(7, min(36, max(lengths[0], .55*max(body)+.45*typical))))
     return '<colgroup>'+''.join(f'<col style="width:{100*w/sum(weights):.2f}%">' for w in weights)+'</colgroup>'
 
 

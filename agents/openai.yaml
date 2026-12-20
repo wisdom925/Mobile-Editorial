@@ -1,5 +1,5 @@
 interface:
-  display_name: Editorial Publisher
+  display_name: Editorial Publisher 2.1
   short_description: 將文章與資料製成手機版、電腦互動報告及可分享的 A4 PDF
   default_prompt: 用 $mobile-editorial 將這份素材整理成繁中專題，依指定裝置排版，附來源並輸出 HTML 和 PDF。
   icon_small: assets/icon.svg

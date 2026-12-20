@@ -1,10 +1,24 @@
-# Editorial Publisher 2.0
+# Editorial Publisher 2.1
 
 [繁體中文](README.md) · **English**
 
 Publish offline mobile HTML, phone PDF, interactive desktop HTML and A4 PDF from a single source. The skill ID remains `mobile-editorial`. Existing mobile prompts, paths and filenames still work. Default language is Traditional Chinese (Taiwan). Specify another language in your request.
 
-## Quick start for 2.0
+## 2.1 readability and QA
+
+[Issue #1](https://github.com/wisdom925/Mobile-Editorial/issues/1) now has an [original fixture](assets/issue-1.json) and control tests. Mobile tables adapt to measured density and switch to per-record comparisons when necessary. Desktop keeps wide tables. Source headings stay with the first citation and long lists can paginate.
+
+Print prefers installed Noto Traditional Chinese fonts. On text extraction or glyph errors, Chromium retries once with alternate print fonts for headings and quotes. Review errors, warnings, info and first_attempt in qa/report.json. Run the tests on the target device because macOS and Linux may resolve fonts differently.
+
+Run the Issue #1 tests and the complete suite from the checkout after setup. The optional WeasyPrint test skips when unavailable.
+
+```sh
+PY="$HOME/.local/share/mobile-editorial/venv/bin/python"
+"$PY" scripts/test_issue_1.py
+"$PY" -m unittest discover -s scripts -p 'test_*.py' -v
+```
+
+## Quick start for 2.1
 
 > Use mobile-editorial in aep mode. Check sources and deliver English mobile and desktop editions of this material as four files.
 

@@ -1,8 +1,9 @@
 """Render an editorial JSON document and check its offline mobile and PDF layouts."""
-import argparse, base64, json, os, re, shutil, unicodedata
+import argparse, base64, json, os, platform, re, shutil, unicodedata
 from pathlib import Path
 from html import escape
 from editions import prepare, finish, extra, WIDTHS, PAPER, PROFILES, COMMANDS, MOBILE
+from readability import check_page, comparison, dense, measure, semantic
 from editorial import filename, style, columns, grouped
 from urllib.parse import urlsplit
 
@@ -28,6 +29,7 @@ def render(data, folder):
     pattern = re.compile('|'.join(map(re.escape,sorted(set(terms),key=len,reverse=True)))) if terms else None
     check(theme in ('technical', 'brief', 'editorial', 'magazine'), '未知版型')
     title = e(data['title'])
+    alt = ' alternate-type' if data.get('_alternate') else ''
     sources = data['sources']
     check(isinstance(sources, list) and sources and isinstance(data['blocks'], list) and data['blocks'], '缺少來源或正文')
     def prose(value):
@@ -37,7 +39,11 @@ def render(data, folder):
             return f'<a href="#ref{i}">[{i}]</a>'
         e(value)
         def fragment(text):
-            return re.sub(r'\[([0-9]{1,3})\]', ref, escape(text))
+            chunks, pos = [], 0
+            for m in re.finditer(r'\[([0-9]{1,3})\]',text):
+                chunks.extend((semantic(text[pos:m.start()]),ref(m)))
+                pos=m.end()
+            return ''.join(chunks)+semantic(text[pos:])
         if not pattern:
             return fragment(value)
         out, start = [], 0
@@ -53,11 +59,11 @@ def render(data, folder):
     parts = [f'''<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
-<title>{title}</title><style>{css}</style><body class="{theme}" data-palette="{palette}"><main>
+<title>{title}</title><style>{css}</style><body class="{theme}{alt}" data-palette="{palette}"><main>
 <header><button onclick="window.print()">另存 PDF</button>{heading}</header>
 <h1>{title}</h1><p class="lead">{prose(data['lead'])}</p>''']
     br = False
-    for b in data['blocks']:
+    for index,b in enumerate(data['blocks']):
         if isinstance(b, str):
             block = f'<p>{prose(b)}</p>'
         else:
@@ -84,7 +90,14 @@ def render(data, folder):
                 check(isinstance(rows, list) and len(rows)>1 and all(isinstance(r,list) and len(r)==len(rows[0])<=(10 if data.get('_target')=='desktop' else 3) and r for r in rows), '請拆分或修正表格')
                 def row(r, t):
                     return '<tr>'+''.join(f'<{t}>{prose(x)}</{t}>' for x in r)+'</tr>'
-                block = '<table>'+columns(rows)+'<thead>'+row(rows[0],'th')+'</thead><tbody>'+''.join(row(r,'td') for r in rows[1:])+'</tbody></table>'
+                layout = b.get('layout','auto')
+                check(layout in ('auto','table','compare'),'未知表格版面')
+                mobile = data.get('_target','mobile')=='mobile'
+                if mobile and (layout=='compare' or (layout=='auto' and (dense(rows) or index in data.get('_stack',())))):
+                    block = comparison(rows,prose)
+                else:
+                    tag = f'<table data-index="{index}">' if mobile and layout=='auto' else '<table>'
+                    block = tag+columns(rows)+'<thead>'+row(rows[0],'th')+'</thead><tbody>'+''.join(row(r,'td') for r in rows[1:])+'</tbody></table>'
             else:
                 if 'image' in b:
                     p = (folder / b['image']).resolve()
@@ -98,7 +111,7 @@ def render(data, folder):
                     obj = f'<strong>{e(b["stat"])}</strong>'
                 block = f'<figure>{obj}<figcaption>{prose(b["caption"])}</figcaption></figure>'
         if br:
-            block = re.sub(r'^<([a-z0-9]+)(?: class="([^"]+)")?>',lambda m:'<'+m[1]+' class="new '+(m[2] or '')+'">',block)
+            block = re.sub(r'^<([a-z0-9]+)(?: class="([^"]+)")?',lambda m:'<'+m[1]+' class="new '+(m[2] or '')+'"',block)
             br = False
         parts.append(block)
     check(not br, '結尾不應分頁')
@@ -121,7 +134,7 @@ def clean(s):
     return ''.join(unicodedata.normalize('NFKC', s).split())
 
 
-def chromium(html, pdf, qa, report, web_only):
+def chromium(html, pdf, qa, report, web_only, reflow):
     from playwright.sync_api import sync_playwright
     errors = report['errors']
     with sync_playwright() as pw:
@@ -137,6 +150,15 @@ def chromium(html, pdf, qa, report, web_only):
         page.on('pageerror',lambda err: errors.append('JavaScript: '+str(err)))
         page.goto(html.as_uri())
         page.evaluate('document.fonts.ready')
+        report['browser'] = browser.version
+        if report['target']=='mobile':
+            bad = measure(page)
+            if bad:
+                reflow(bad)
+                page.reload()
+                page.evaluate('document.fonts.ready')
+                report['info'].append('實測後改用逐筆比較的區塊：'+str(sorted(i+1 for i in bad)))
+        report['comparisons'] = page.locator('.compare').count()
         if not page.evaluate('Array.from(document.images).every(i=>i.complete && i.naturalWidth>0)'):
             errors.append('圖片載入失敗')
         for w in WIDTHS[report['target']]:
@@ -164,6 +186,12 @@ def chromium(html, pdf, qa, report, web_only):
             browser.close()
             return
         page.emulate_media(media='print')
+        # Measure the usable paper width, excluding the print margins.
+        width = {'mobile':332, 'portrait':680, 'landscape':1009}[report['paper']]
+        page.set_viewport_size({'width':width,'height':844})
+        if page.evaluate('''() => Array.from(document.querySelectorAll("td,th")).some(
+              c=>c.scrollWidth>c.clientWidth+1)'''):
+            errors.append('列印表格內文超過欄寬，請精簡欄名或改為逐筆比較')
         expected = page.evaluate('''() => Array.from(document.querySelectorAll("header,h1,h2,h3,h4,.metrics small,.bar span,.member,.role,p,aside,blockquote,figcaption,strong,li,td,th,footer b"),x=>x.innerText)''')
         headings = page.locator('h1,h2,h3,h4,footer b').all_inner_texts()
         links = set(page.locator('footer a').evaluate_all('els => els.map(e=>e.getAttribute("href"))'))
@@ -172,14 +200,14 @@ def chromium(html, pdf, qa, report, web_only):
     return expected, headings, links
 
 
-def verify(html, pdf, qa, report, web_only, static):
+def verify(html, pdf, qa, report, web_only, static, reflow):
     report['engine'] = 'Chromium'
     if static:
         from portable import fallback
         result = fallback(html,pdf,qa,report,web_only)
     else:
         try:
-            result = chromium(html,pdf,qa,report,web_only)
+            result = chromium(html,pdf,qa,report,web_only,reflow)
         except Exception as exc:
             if not any(s in str(exc) for s in ('BrowserType.launch', 'No module named \'playwright\'', 'Executable doesn')) or os.getenv('CHROMIUM_PATH'):
                 raise
@@ -191,13 +219,17 @@ def verify(html, pdf, qa, report, web_only, static):
     expected, headings, links = result
     import fitz
     with fitz.open(pdf) as doc:
+        report['fonts'] = sorted({(font[3] or font[2]) for pg in doc for font in pg.get_fonts()})
+        report['pymupdf'] = fitz.VersionBind
         report['pages'] = len(doc)
         report['bytes'] = pdf.stat().st_size
         if report['bytes']>5000000:
             report['warnings'].append('超過 5 MB，請檢查圖片大小')
         texts,uris = [],set()
         for i,pg in enumerate(doc,1):
-            pg.get_pixmap(matrix=fitz.Matrix(2,2)).save(str(qa/f'page-{i:03}.png'))
+            pix = pg.get_pixmap(matrix=fitz.Matrix(2,2))
+            check_page(pg,i,report,pix)
+            pix.save(str(qa/f'page-{i:03}.png'))
             rect = pg.rect
             pw,ph = PAPER[report['paper']]
             if abs(rect.width-pw)>2 or abs(rect.height-ph)>2:
@@ -210,14 +242,16 @@ def verify(html, pdf, qa, report, web_only, static):
                 errors.append(f'第 {i} 頁空白或可能缺字')
             if any(t.endswith(clean(h)) for h in headings):
                 errors.append(f'第 {i} 頁標題孤立')
-            for x in pg.get_text('blocks') + [v['bbox'] for v in pg.get_image_info()]:
-                if x[0]<-1 or x[1]<-1 or x[2]>rect.width+1 or x[3]>rect.height+1:
-                    errors.append(f'第 {i} 頁內容超界')
             uris.update(l['uri'] for l in pg.get_links() if l.get('uri'))
         report['external_links'] = len(uris)
         if len(uris)<len(links):
             errors.append('來源連結遺失')
         full = ''.join(texts)
+        if len(doc)>1:
+            last = doc[-1]
+            bottom = max((x[3] for x in last.get_text('blocks') if x[1]<last.rect.height-24),default=0)
+            if bottom<last.rect.height*.24 and not last.get_image_info():
+                report['warnings'].append('末頁正文不足四分之一頁，請檢查分頁與留白')
         for line in expected:
             if clean(line) not in full:
                 errors.append('請核對 PDF 文字或跨頁順序：'+line[:28])
@@ -269,8 +303,10 @@ def cli():
     if args.draft:
         return
     if target=='both':
-        result = dict(target=target,editions=outputs,
-                      errors=[k for k,v in outputs.items() if v['errors']])
+        result = dict(version='2.1',target=target,editions=outputs,
+                      errors=[k for k,v in outputs.items() if v['errors']],
+                      warnings=[k for k,v in outputs.items() if v['warnings']],
+                      info=['各版檢查詳情請見 editions'])
         (qa/'report.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
     if any(v['errors'] for v in outputs.values()):
         raise SystemExit(1)
@@ -278,14 +314,37 @@ def cli():
 
 def publish(args,data,folder,qa,stem):
     html,pdf = folder/(stem+'.html'),folder/(stem+'.pdf')
-    html.write_text(render(data,args.input.resolve().parent),encoding='utf8')
+    data = dict(data,_alternate=False)
+    def reflow(indices):
+        html.write_text(render(dict(data,_stack=indices),args.input.resolve().parent),encoding='utf8')
+    reflow(set())
     if args.draft:
         print('僅草稿，未驗證',html)
         return
-    report = dict(target=data['_target'],paper=data['_paper'],profile=data['_profile'],
-                  overflow_px={},errors=[],warnings=[],style=style(data),html=html.name,
+    base = dict(version='2.1',platform=platform.system()+' '+platform.machine(),target=data['_target'],paper=data['_paper'],profile=data['_profile'],
+                  style=style(data),html=html.name,
                   pdf=None if args.html_only else pdf.name)
-    verify(html,pdf,qa,report,args.html_only,args.static)
+    def inspect():
+        result = dict(base, overflow_px={}, errors=[], warnings=[], info=[])
+        verify(html,pdf,qa,result,args.html_only,args.static,reflow)
+        return result
+
+    report = inspect()
+    # Never waive a failed check. Rebuild both outputs once with another print
+    # font stack and rerun the identical checks, retaining the original report.
+    if not args.html_only and report['engine']=='Chromium' and any(
+            reason in err for err in report['errors'] for reason in
+            ('文字座標超界','請核對 PDF 文字','可能缺字','疑似裁切')):
+        previous = report
+        data['_alternate'] = True
+        reflow(set())
+        report = inspect()
+        report['first_attempt'] = previous
+        report['warnings'].append('初次 PDF 文字檢查異常，已替換列印標題及引言字型重跑，請查看頁面影像')
+        for n in range(report['pages']+1,previous['pages']+1):
+            (qa/f'page-{n:03}.png').unlink(missing_ok=True)
+    report['info'].append('已完成 '+report['engine']+' 排版檢查')
+    report.setdefault('comparisons',html.read_text(encoding='utf8').count('class="compare"'))
     if not args.html_only:
         import fitz
         with fitz.open(pdf) as doc:
